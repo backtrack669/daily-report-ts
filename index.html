@@ -641,6 +641,1021 @@
         let mobileTab = 'editor';
 
         // ====================================================================
+        // INISIALISASI & LOCALSTORAGE AUTO-SAVE
+        // ====================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            syncConfigInputs();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function getTodayDateString() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function setTodayDate() {
+            const today = getTodayDateString();
+            document.getElementById('input-date').value = today;
+            updateConfig('reportDate', today);
+            showToast('Tanggal laporan diatur ke hari ini.', 'info');
+        }
+
+        function parseDateParts(dateStr) {
+            if (!dateStr || !dateStr.includes('-')) {
+                return { dayNum: 5, dayPad: '05', monthTitle: 'November', monthUpper: 'NOVEMBER', year: '2026' };
+            }
+            const [year, monthStr, dayStr] = dateStr.split('-');
+            const monthIdx = Math.max(0, Math.min(11, parseInt(monthStr, 10) - 1));
+            const dayNum = parseInt(dayStr, 10) || 1;
+            return {
+                dayNum,
+                dayPad: String(dayNum).padStart(2, '0'),
+                monthTitle: BULAN_ID_TITLE[monthIdx],
+                monthUpper: BULAN_ID_UPPER[monthIdx],
+                year
+            };
+        }
+
+        function getFormattedDateTitle() {
+            const p = parseDateParts(appState.reportDate);
+            return `${p.dayNum} ${p.monthTitle} ${p.year}`;
+        }
+
+        function getGeneratedFilename() {
+            const p = parseDateParts(appState.reportDate);
+            const cleanArea = (appState.area || 'Mataram').trim().replace(/\s+/g, '_');
+            return `Laporan_Aktivitas_Harian_Teknis_${cleanArea}_${p.dayPad} ${p.monthUpper}.docx`;
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.rows)) {
+                        appState = {
+                            area: parsed.area ?? 'Mataram',
+                            workMode: parsed.workMode ?? 'WFO',
+                            reportDate: parsed.reportDate ?? '2026-11-05',
+                            numberingMode: parsed.numberingMode ?? 'sample',
+                            openingText: parsed.openingText ?? DEFAULT_OPENING,
+                            closingText: parsed.closingText ?? DEFAULT_CLOSING,
+                            rows: parsed.rows
+                        };
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memuat localStorage:', err);
+            }
+        }
+
+        function scheduleAutoSave() {
+            const indicator = document.getElementById('autosave-indicator');
+            if (indicator) {
+                indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 inline-block animate-pulse"></span> Menyimpan...`;
+            }
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    if (indicator) {
+                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> Tersimpan otomatis`;
+                    }
+                } catch (e) {
+                    if (indicator) {
+                        indicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span> Memori penuh (foto terlalu besar)`;
+                    }
+                }
+            }, 350);
+        }
+
+        function syncConfigInputs() {
+            document.getElementById('input-area').value = appState.area || '';
+            document.getElementById('input-mode').value = appState.workMode || 'WFO';
+            document.getElementById('input-date').value = appState.reportDate || '2026-11-05';
+            document.getElementById('input-numbering').value = appState.numberingMode || 'sample';
+            document.getElementById('input-opening').value = appState.openingText || DEFAULT_OPENING;
+            document.getElementById('input-closing').value = appState.closingText || DEFAULT_CLOSING;
+            updateFilenameBadge();
+        }
+
+        function updateFilenameBadge() {
+            const badge = document.getElementById('filename-badge');
+            if (badge) {
+                badge.textContent = getGeneratedFilename();
+            }
+        }
+
+        function updateConfig(key, value) {
+            appState[key] = value;
+            updateFilenameBadge();
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function resetOpeningClosing() {
+            appState.openingText = DEFAULT_OPENING;
+            appState.closingText = DEFAULT_CLOSING;
+            document.getElementById('input-opening').value = DEFAULT_OPENING;
+            document.getElementById('input-closing').value = DEFAULT_CLOSING;
+            renderLivePreview();
+            scheduleAutoSave();
+            showToast('Paragraf pembuka & penutup dikembalikan ke default.', 'info');
+        }
+
+        // ====================================================================
+        // MANAJEMEN BARIS AKTIVITAS (OFFICE VS SITE LAPANGAN)
+        // ====================================================================
+        function quickAddOffice(activity, time, remarks) {
+            appState.rows.push({
+                id: uid('row'),
+                type: 'office',
+                site: 'office',
+                activity: activity,
+                time: time,
+                status: 'done',
+                remarks: remarks,
+                maxPhotos: 6,
+                photos: []
+            });
+            renderAll();
+            scheduleAutoSave();
+            showToast(`Baris office "${activity || 'baru'}" ditambahkan.`, 'success');
+        }
+
+        function addFieldSiteRow() {
+            appState.rows.push({
+                id: uid('row'),
+                type: 'site',
+                site: '',
+                activity: 'Reguler Visit',
+                time: '',
+                status: 'Done',
+                remarks: '',
+                maxPhotos: 6,
+                photos: []
+            });
+            renderAll();
+            scheduleAutoSave();
+            showToast('Site lapangan baru ditambahkan. Silakan isi nama site & unggah foto.', 'success');
+        }
+
+        function updateRowField(rowId, field, value) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            row[field] = value;
+
+            // Jika tipe diubah antara 'office' dan 'site', render ulang kartu foto
+            if (field === 'type') {
+                if (value === 'office' && !row.site) {
+                    row.site = 'office';
+                }
+                renderAll();
+            } else {
+                // Sinkronkan judul kartu foto jika nama site berubah
+                if (field === 'site') {
+                    const cardTitle = document.getElementById(`photo-card-title-${rowId}`);
+                    if (cardTitle) {
+                        cardTitle.textContent = value.trim() || '(Nama Site Belum Diisi)';
+                    }
+                }
+                updateCounters();
+                renderLivePreview();
+            }
+            scheduleAutoSave();
+        }
+
+        function moveRow(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= appState.rows.length) return;
+            const temp = appState.rows[index];
+            appState.rows[index] = appState.rows[targetIndex];
+            appState.rows[targetIndex] = temp;
+            renderAll();
+            scheduleAutoSave();
+        }
+
+        function deleteRow(rowId) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            const label = row.site || row.activity || 'baris ini';
+            openConfirmModal(
+                'Hapus Baris Aktivitas?',
+                `Anda yakin ingin menghapus "${label}" beserta seluruh foto di dalamnya?`,
+                () => {
+                    appState.rows = appState.rows.filter(r => r.id !== rowId);
+                    renderAll();
+                    scheduleAutoSave();
+                    showToast('Baris aktivitas dihapus.', 'info');
+                }
+            );
+        }
+
+        // ====================================================================
+        // MANAJEMEN FOTO & KOMPRESI OTOMATIS (MAKSIMAL 6 / 8 FOTO PER SITE)
+        // ====================================================================
+        function toggleMaxPhotos(rowId) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            row.maxPhotos = row.maxPhotos === 6 ? 8 : 6;
+            if (row.photos.length > row.maxPhotos) {
+                row.photos = row.photos.slice(0, row.maxPhotos);
+            }
+            renderPhotoCards();
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function triggerSingleSlotUpload(rowId, slotIndex) {
+            const input = document.getElementById(`single-file-${rowId}-${slotIndex}`);
+            if (input) input.click();
+        }
+
+        function triggerMultiUpload(rowId) {
+            const input = document.getElementById(`multi-file-${rowId}`);
+            if (input) input.click();
+        }
+
+        async function handleSingleSlotFile(rowId, slotIndex, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+
+            try {
+                const compressed = await compressImageFile(fileList[0], 960, 0.78);
+                if (slotIndex < row.photos.length) {
+                    row.photos[slotIndex].dataUrl = compressed.dataUrl;
+                    row.photos[slotIndex].width = compressed.width;
+                    row.photos[slotIndex].height = compressed.height;
+                } else {
+                    row.photos.push({
+                        id: uid('img'),
+                        dataUrl: compressed.dataUrl,
+                        width: compressed.width,
+                        height: compressed.height,
+                        caption: ''
+                    });
+                }
+                renderAll();
+                scheduleAutoSave();
+                showToast('Foto berhasil dimuat.', 'success');
+            } catch (err) {
+                showToast('Gagal memproses file gambar.', 'error');
+            }
+        }
+
+        async function handleMultiFiles(rowId, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+
+            const remaining = row.maxPhotos - row.photos.length;
+            if (remaining <= 0) {
+                showToast(`Kapasitas maksimal ${row.maxPhotos} foto untuk site ini sudah penuh.`, 'warning');
+                return;
+            }
+
+            const filesToProcess = Array.from(fileList).slice(0, remaining);
+            let addedCount = 0;
+
+            for (const file of filesToProcess) {
+                try {
+                    const compressed = await compressImageFile(file, 960, 0.78);
+                    row.photos.push({
+                        id: uid('img'),
+                        dataUrl: compressed.dataUrl,
+                        width: compressed.width,
+                        height: compressed.height,
+                        caption: ''
+                    });
+                    addedCount++;
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+            if (fileList.length > remaining) {
+                showToast(`${addedCount} foto ditambahkan (batas maksimal ${row.maxPhotos} foto tercapai).`, 'warning');
+            } else if (addedCount > 0) {
+                showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
+            }
+
+            renderAll();
+            scheduleAutoSave();
+        }
+
+        function compressImageFile(file, maxSide = 960, quality = 0.78) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxSide || h > maxSide) {
+                            if (w > h) {
+                                h = Math.round((h * maxSide) / w);
+                                w = maxSide;
+                            } else {
+                                w = Math.round((w * maxSide) / h);
+                                h = maxSide;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        resolve({ dataUrl, width: w, height: h });
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function updatePhotoCaption(rowId, photoIndex, value) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row || !row.photos[photoIndex]) return;
+            row.photos[photoIndex].caption = value;
+
+            const inputEl = document.getElementById(`caption-input-${rowId}-${photoIndex}`);
+            if (inputEl && inputEl.value !== value) {
+                inputEl.value = value;
+            }
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function removePhoto(rowId, photoIndex) {
+            const row = appState.rows.find(r => r.id === rowId);
+            if (!row) return;
+            row.photos.splice(photoIndex, 1);
+            renderAll();
+            scheduleAutoSave();
+            showToast('Foto dihapus.', 'info');
+        }
+
+        // ====================================================================
+        // RENDERING UI EDITOR & LIVE PREVIEW DOKUMEN
+        // ====================================================================
+        function renderAll() {
+            renderActivityRows();
+            renderPhotoCards();
+            updateCounters();
+            renderLivePreview();
+            lucide.createIcons();
+        }
+
+        function updateCounters() {
+            const totalRows = appState.rows.length;
+            const fieldSites = appState.rows.filter(r => r.type === 'site');
+            const totalPhotos = fieldSites.reduce((acc, r) => acc + r.photos.length, 0);
+
+            document.getElementById('badge-total-rows').textContent = `${totalRows} Baris`;
+            document.getElementById('badge-field-sites').textContent = `${fieldSites.length} Site Lapangan`;
+            document.getElementById('badge-total-photos').textContent = `${totalPhotos} Total Foto`;
+            document.getElementById('mobile-site-count').textContent = fieldSites.length;
+        }
+
+        function renderActivityRows() {
+            const container = document.getElementById('activity-rows-container');
+            if (appState.rows.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-xl border-2 border-dashed border-slate-200 text-slate-500">
+                        <p class="text-sm font-semibold">Belum ada baris aktivitas.</p>
+                        <p class="text-xs mt-1">Gunakan tombol <strong>+ Absen Office</strong> atau <strong>+ Tambah Site Kunjungan</strong> di atas.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = appState.rows.map((row, idx) => {
+                const isSite = row.type === 'site';
+                const cardBorder = isSite ? 'border-orange-200 bg-orange-50/30' : 'border-slate-200 bg-white';
+                const badgeClass = isSite
+                    ? 'bg-blip-orange text-white'
+                    : 'bg-slate-700 text-white';
+
+                return `
+                    <div class="rounded-xl border ${cardBorder} p-3.5 shadow-2xs transition fade-in">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200/80">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold px-2 py-0.5 rounded-md ${badgeClass}">#${idx + 1}</span>
+                                <select onchange="updateRowField('${row.id}', 'type', this.value)"
+                                    class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <option value="office" ${!isSite ? 'selected' : ''}>Office (Tanpa Foto)</option>
+                                    <option value="site" ${isSite ? 'selected' : ''}>Site Lapangan (Dengan Foto)</option>
+                                </select>
+                                ${isSite ? `<span class="text-[11px] font-semibold text-blip-orange bg-orange-100/80 px-2 py-0.5 rounded-md">${row.photos.length}/${row.maxPhotos} Foto</span>` : ''}
+                            </div>
+
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="moveRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Pindah ke Atas"
+                                    class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 disabled:opacity-30 cursor-pointer">
+                                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="moveRow(${idx}, 1)" ${idx === appState.rows.length - 1 ? 'disabled' : ''} title="Pindah ke Bawah"
+                                    class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 disabled:opacity-30 cursor-pointer">
+                                    <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="deleteRow('${row.id}')" title="Hapus Baris"
+                                    class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <!-- Site -->
+                            <div class="sm:col-span-4">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Site / Pelanggan</label>
+                                <input type="text" list="site-suggestions" value="${escapeHtml(row.site)}"
+                                    placeholder="${isSite ? 'Nama pelanggan / site...' : 'office'}"
+                                    oninput="updateRowField('${row.id}', 'site', this.value)"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+
+                            <!-- Kegiatan -->
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold uppercase text-slate500 mb-1">Kegiatan</label>
+                                <input type="text" list="activity-suggestions" value="${escapeHtml(row.activity)}"
+                                    placeholder="Reguler Visit"
+                                    oninput="updateRowField('${row.id}', 'activity', this.value)"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+
+                            <!-- Waktu -->
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Waktu</label>
+                                <input type="text" value="${escapeHtml(row.time)}" placeholder="8.22"
+                                    oninput="updateRowField('${row.id}', 'time', this.value)"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+
+                            <!-- Status -->
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status</label>
+                                <input type="text" value="${escapeHtml(row.status)}" placeholder="Done"
+                                    oninput="updateRowField('${row.id}', 'status', this.value)"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+
+                            <!-- Keterangan -->
+                            <div class="sm:col-span-12">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Keterangan (Opsional)</label>
+                                <input type="text" value="${escapeHtml(row.remarks)}" placeholder="Kosongkan jika tidak perlu di tabel utama..."
+                                    oninput="updateRowField('${row.id}', 'remarks', this.value)"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPhotoCards() {
+            const container = document.getElementById('photo-cards-container');
+            const siteRows = appState.rows.filter(r => r.type === 'site');
+
+            if (siteRows.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center text-slate-500">
+                        <i data-lucide="camera" class="w-8 h-8 mx-auto text-slate-400 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-700">Belum Ada Site Lapangan</p>
+                        <p class="text-xs mt-1">Tambahkan baris bertipe <strong>Site Lapangan</strong> pada Panel 2 untuk mengunggah dokumentasi foto.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = siteRows.map((row, siteIdx) => {
+                const displaySiteName = row.site.trim() || '(Nama Site Belum Diisi)';
+                const slotsHtml = [];
+
+                for (let i = 0; i < row.maxPhotos; i++) {
+                    const photo = row.photos[i];
+                    if (photo) {
+                        const chipsHtml = CAPTION_PRESETS.map(preset => `
+                            <button type="button" onclick="updatePhotoCaption('${row.id}', ${i}, '${escapeHtml(preset)}')"
+                                class="px-2 py-0.5 rounded-md text-[10px] font-semibold border transition cursor-pointer ${photo.caption === preset ? 'bg-blip-orange text-white border-blip-orange' : 'bg-slate-100 hover:bg-orange-50 text-slate-700 border-slate-200'}">
+                                ${escapeHtml(preset)}
+                            </button>
+                        `).join('');
+
+                        slotsHtml.push(`
+                            <div class="rounded-xl border border-slate-300 bg-white p-2.5 flex flex-col gap-2 shadow-2xs">
+                                <div class="relative group aspect-[3/4] max-h-64 w-full bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
+                                    <img src="${photo.dataUrl}" alt="Foto ${i + 1}" class="w-full h-full object-contain">
+                                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 text-white text-[10px] font-bold">
+                                        Foto #${i + 1}
+                                    </span>
+                                    <div class="absolute top-2 right-2 flex gap-1">
+                                        <button type="button" onclick="triggerSingleSlotUpload('${row.id}', ${i})" title="Ganti Foto"
+                                            class="p-1.5 rounded-lg bg-slate-900/85 hover:bg-blip-orange text-white transition cursor-pointer">
+                                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                        <button type="button" onclick="removePhoto('${row.id}', ${i})" title="Hapus Foto"
+                                            class="p-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 text-white transition cursor-pointer">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                    <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
+                                        onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                                </div>
+
+                                <div>
+                                    <input type="text" id="caption-input-${row.id}-${i}" value="${escapeHtml(photo.caption)}"
+                                        placeholder="Ketik keterangan foto (misal: Rack Server)..."
+                                        oninput="updatePhotoCaption('${row.id}', ${i}, this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-slate-50 focus:bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                    <div class="flex flex-wrap gap-1 mt-1.5">
+                                        ${chipsHtml}
+                                    </div>
+                                </div>
+                            </div>
+                        `);
+                    } else {
+                        slotsHtml.push(`
+                            <div onclick="triggerSingleSlotUpload('${row.id}', ${i})"
+                                class="rounded-xl border-2 border-dashed border-slate-300 hover:border-blip-orange bg-slate-50/80 hover:bg-orange-50/40 p-4 flex flex-col items-center justify-center text-center min-h-[210px] transition cursor-pointer group">
+                                <div class="w-10 h-10 rounded-full bg-white border border-slate-200 group-hover:border-blip-orange flex items-center justify-center text-slate-400 group-hover:text-blip-orange shadow-2xs mb-2 transition">
+                                    <i data-lucide="image-plus" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-bold text-slate-700 group-hover:text-blip-orange">Slot Foto #${i + 1}</span>
+                                <span class="text-[11px] text-slate-400 mt-0.5">Klik untuk pilih foto</span>
+                                <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
+                                    onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                            </div>
+                        `);
+                    }
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden fade-in">
+                        <div class="bg-slate-100 px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2.5 py-1 rounded-lg bg-blip-orange text-white text-xs font-extrabold">
+                                    Site ${siteIdx + 1}
+                                </span>
+                                <h3 id="photo-card-title-${row.id}" class="text-sm font-extrabold text-slate-900">
+                                    ${escapeHtml(displaySiteName)}
+                                </h3>
+                                <span class="text-xs font-semibold text-slate-500">(${row.photos.length}/${row.maxPhotos} Foto)</span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="toggleMaxPhotos('${row.id}')"
+                                    class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-200/70 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+                                    ${row.maxPhotos === 6 ? '+ Perluas ke 8 Slot' : 'Batasi 6 Slot'}
+                                </button>
+                                <button type="button" onclick="triggerMultiUpload('${row.id}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-blip-orange text-white text-xs font-bold transition cursor-pointer">
+                                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                    <span>Upload Banyak Foto</span>
+                                </button>
+                                <input type="file" id="multi-file-${row.id}" accept="image/*" multiple class="hidden"
+                                    onchange="handleMultiFiles('${row.id}', this.files)">
+                            </div>
+                        </div>
+
+                        <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${slotsHtml.join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLivePreview() {
+            const container = document.getElementById('word-document-preview');
+            if (!container) return;
+
+            const formattedDate = getFormattedDateTitle();
+            const rawOpening = (appState.openingText || DEFAULT_OPENING)
+                .replace(/\{MODE\}/g, appState.workMode || 'WFO')
+                .replace(/\{TANGGAL\}/g, formattedDate);
+
+            const openingHtml = rawOpening
+                .split('\n')
+                .map(line => `<p style="margin: 0 0 6px 0; font-size: 11pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
+                .join('');
+
+            const closingHtml = (appState.closingText || DEFAULT_CLOSING)
+                .split('\n')
+                .map(line => `<p style="margin: 12px 0 0 0; font-size: 11pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
+                .join('');
+
+            // Render Baris Tabel Utama
+            const tableRowsHtml = appState.rows.map((row, idx) => {
+                let noText = '';
+                if (appState.numberingMode === 'sequential') {
+                    noText = String(idx + 1);
+                } else {
+                    noText = idx === 0 ? '1' : '';
+                }
+
+                return `
+                    <tr>
+                        <td style="text-align: center; width: 36px;">${escapeHtml(noText)}</td>
+                        <td>${escapeHtml(row.site)}</td>
+                        <td>${escapeHtml(row.activity)}</td>
+                        <td style="text-align: center;">${escapeHtml(row.time)}</td>
+                        <td style="text-align: center;">${escapeHtml(row.status)}</td>
+                        <td>${escapeHtml(row.remarks)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Render Blok Foto per Site Lapangan
+            const siteRows = appState.rows.filter(r => r.type === 'site');
+            const photoBlocksHtml = siteRows.map(row => {
+                const siteHeading = escapeHtml(row.site.trim() || 'Nama Site');
+                if (row.photos.length === 0) {
+                    return `
+                        <div class="site-photo-block" style="margin-top: 14px;">
+                            <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px;">${siteHeading}</div>
+                            <table class="word-photo-table">
+                                <tr>
+                                    <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;">(Belum ada foto diunggah)</td>
+                                    <td style="height: 90px; color: #94A3B8; font-size: 9.5pt;"></td>
+                                </tr>
+                                <tr class="caption-row">
+                                    <td>&nbsp;</td>
+                                    <td>&nbsp;</td>
+                                </tr>
+                            </table>
+                        </div>
+                    `;
+                }
+
+                let pairRowsHtml = '';
+                for (let i = 0; i < row.photos.length; i += 2) {
+                    const left = row.photos[i];
+                    const right = row.photos[i + 1];
+
+                    pairRowsHtml += `
+                        <tr>
+                            <td>
+                                <img src="${left.dataUrl}" alt="${escapeHtml(left.caption)}" style="max-height: 220px; width: auto; max-width: 100%; display: block; margin: 0 auto;">
+                            </td>
+                            <td>
+                                ${right ? `<img src="${right.dataUrl}" alt="${escapeHtml(right.caption)}" style="max-height: 220px; width: auto; max-width: 100%; display: block; margin: 0 auto;">` : ''}
+                            </td>
+                        </tr>
+                        <tr class="caption-row">
+                            <td>${escapeHtml(left.caption) || '&nbsp;'}</td>
+                            <td>${right ? (escapeHtml(right.caption) || '&nbsp;') : '&nbsp;'}</td>
+                        </tr>
+                    `;
+                }
+
+                return `
+                    <div class="site-photo-block" style="margin-top: 14px;">
+                        <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px;">${siteHeading}</div>
+                        <table class="word-photo-table">
+                            ${pairRowsHtml}
+                        </table>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div>
+                    ${openingHtml}
+                    <table class="word-table" style="margin-top: 8px; margin-bottom: 10px;">
+                        <thead>
+                            <tr>
+                                <th style="width: 36px;">No</th>
+                                <th>Site</th>
+                                <th>Kegiatan</th>
+                                <th>Waktu</th>
+                                <th>Status</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tableRowsHtml || '<tr><td colspan="6" style="text-align:center; color:#64748B;">Belum ada data aktivitas</td></tr>'}
+                        </tbody>
+                    </table>
+                    ${photoBlocksHtml}
+                    ${closingHtml}
+                </div>
+            `;
+        }
+
+        // ====================================================================
+        // GENERATOR FILE MICROSOFT WORD (.DOCX) ASLI MENGGUNAKAN DOCX.JS
+        // ====================================================================
+        function dataUrlToUint8Array(dataUrl) {
+            const base64 = dataUrl.split(',')[1];
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        async function generateAndDownloadDocx() {
+            if (typeof window.docx === 'undefined') {
+                showToast('Library pembuat Word masih dimuat, silakan coba beberapa detik lagi.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('btn-download-docx');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Membuat .DOCX...</span>`;
+            lucide.createIcons();
+
+            try {
+                const {
+                    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+                    WidthType, AlignmentType, BorderStyle, ImageRun, VerticalAlign
+                } = window.docx;
+
+                const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
+                const cellBorders = {
+                    top: thinBorder,
+                    bottom: thinBorder,
+                    left: thinBorder,
+                    right: thinBorder
+                };
+
+                const formattedDate = getFormattedDateTitle();
+                const rawOpening = (appState.openingText || DEFAULT_OPENING)
+                    .replace(/\{MODE\}/g, appState.workMode || 'WFO')
+                    .replace(/\{TANGGAL\}/g, formattedDate);
+
+                const docChildren = [];
+
+                // 1. Paragraf Pembuka
+                rawOpening.split('\n').forEach(line => {
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { after: 80 },
+                            children: [
+                                new TextRun({
+                                    text: line,
+                                    font: 'Calibri',
+                                    size: 22 // 11pt
+                                })
+                            ]
+                        })
+                    );
+                });
+
+                // 2. Tabel Resume Utama (6 Kolom)
+                const headerTitles = ['No', 'Site', 'Kegiatan', 'Waktu', 'Status', 'Keterangan'];
+                const colWidths = [550, 2300, 1900, 1000, 1100, 2350]; // Total ~9200 DXA
+
+                const summaryTableRows = [
+                    new TableRow({
+                        tableHeader: true,
+                        children: headerTitles.map((title, i) => new TableCell({
+                            width: { size: colWidths[i], type: WidthType.DXA },
+                            borders: cellBorders,
+                            verticalAlign: VerticalAlign.CENTER,
+                            shading: { fill: 'F1F5F9' },
+                            children: [
+                                new Paragraph({
+                                    alignment: AlignmentType.CENTER,
+                                    spacing: { before: 40, after: 40 },
+                                    children: [
+                                        new TextRun({ text: title, bold: true, font: 'Calibri', size: 22 })
+                                    ]
+                                })
+                            ]
+                        }))
+                    })
+                ];
+
+                appState.rows.forEach((row, idx) => {
+                    const noText = appState.numberingMode === 'sequential'
+                        ? String(idx + 1)
+                        : (idx === 0 ? '1' : '');
+
+                    const vals = [noText, row.site || '', row.activity || '', row.time || '', row.status || '', row.remarks || ''];
+                    const aligns = [
+                        AlignmentType.CENTER,
+                        AlignmentType.LEFT,
+                        AlignmentType.LEFT,
+                        AlignmentType.CENTER,
+                        AlignmentType.CENTER,
+                        AlignmentType.LEFT
+                    ];
+
+                    summaryTableRows.push(
+                        new TableRow({
+                            children: vals.map((val, i) => new TableCell({
+                                width: { size: colWidths[i], type: WidthType.DXA },
+                                borders: cellBorders,
+                                verticalAlign: VerticalAlign.CENTER,
+                                children: [
+                                    new Paragraph({
+                                        alignment: aligns[i],
+                                        spacing: { before: 30, after: 30 },
+                                        children: [
+                                            new TextRun({ text: val, font: 'Calibri', size: 22 })
+                                        ]
+                                    })
+                                ]
+                            }))
+                        })
+                    );
+                });
+
+                docChildren.push(
+                    new Table({
+                        width: { size: 9200, type: WidthType.DXA },
+                        rows: summaryTableRows
+                    })
+                );
+
+                // 3. Blok Foto per Site Lapangan (2 Kolom Berpasangan + Baris Caption)
+                const siteRows = appState.rows.filter(r => r.type === 'site');
+                for (const siteRow of siteRows) {
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { before: 200, after: 60 },
+                            keepNext: true,
+                            children: [
+                                new TextRun({
+                                    text: siteRow.site.trim() || 'Nama Site',
+                                    bold: true,
+                                    font: 'Calibri',
+                                    size: 22
+                                })
+                            ]
+                        })
+                    );
+
+                    const photoTableRows = [];
+                    const totalPhotos = siteRow.photos.length;
+
+                    if (totalPhotos === 0) {
+                        photoTableRows.push(
+                            new TableRow({
+                                children: [0, 1].map(() => new TableCell({
+                                    width: { size: 4600, type: WidthType.DXA },
+                                    borders: cellBorders,
+                                    children: [new Paragraph({ text: '' })]
+                                }))
+                            })
+                        );
+                    } else {
+                        for (let i = 0; i < totalPhotos; i += 2) {
+                            const left = siteRow.photos[i];
+                            const right = siteRow.photos[i + 1];
+
+                            const buildImageCell = (photoObj) => {
+                                if (!photoObj) {
+                                    return new TableCell({
+                                        width: { size: 4600, type: WidthType.DXA },
+                                        borders: cellBorders,
+                                        verticalAlign: VerticalAlign.CENTER,
+                                        children: [new Paragraph({ text: '' })]
+                                    });
+                                }
+
+                                // Hitung dimensi proporsional agar pas di kolom tabel Word (lebar maks ~215px, tinggi maks ~285px)
+                                const maxW = 215;
+                                const maxH = 285;
+                                let targetW = photoObj.width || 215;
+                                let targetH = photoObj.height || 285;
+                                const ratio = Math.min(maxW / targetW, maxH / targetH);
+                                targetW = Math.round(targetW * ratio);
+                                targetH = Math.round(targetH * ratio);
+
+                                return new TableCell({
+                                    width: { size: 4600, type: WidthType.DXA },
+                                    borders: cellBorders,
+                                    verticalAlign: VerticalAlign.CENTER,
+                                    children: [
+                                        new Paragraph({
+                                            alignment: AlignmentType.CENTER,
+                                            spacing: { before: 60, after: 60 },
+                                            children: [
+                                                new ImageRun({
+                                                    data: dataUrlToUint8Array(photoObj.dataUrl),
+                                                    transformation: {
+                                                        width: targetW,
+                                                        height: targetH
+                                                    }
+                                                })
+                                            ]
+                                        })
+                                    ]
+                                });
+                            };
+
+                            const buildCaptionCell = (photoObj) => new TableCell({
+                                width: { size: 4600, type: WidthType.DXA },
+                                borders: cellBorders,
+                                verticalAlign: VerticalAlign.CENTER,
+                                children: [
+                                    new Paragraph({
+                                        alignment: AlignmentType.CENTER,
+                                        spacing: { before: 40, after: 40 },
+                                        children: [
+                                            new TextRun({
+                                                text: photoObj ? (photoObj.caption || '') : '',
+                                                font: 'Calibri',
+                                                size: 21 // 10.5pt
+                                            })
+                                        ]
+                                    })
+                                ]
+                            });
+
+                            photoTableRows.push(
+                                new TableRow({
+                                    cantSplit: true,
+                                    children: [buildImageCell(left), buildImageCell(right)]
+                                }),
+                                new TableRow({
+                                    cantSplit: true,
+                                    children: [buildCaptionCell(left), buildCaptionCell(right)]
+                                })
+                            );
+                        }
+                    }
+
+                    docChildren.push(
+                        new Table({
+                            width: { size: 9200, type: WidthType.DXA },
+                            rows: photoTableRows
+                        })
+                    );
+                }
+
+                // 4. Paragraf Penutup
+                (appState.closingText || DEFAULT_CLOSING).split('\n').forEach((line, idx) => {
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { before: idx === 0 ? 200 : 40, after: 40 },
+                            children: [
+                                new TextRun({
+                                    text: line,
+                                    font: 'Calibri',
+                                    size: 22
+                                })
+                            ]
+                        })
+                    );
+                });
+
+                const doc = new Document({
+                    sections: [
+                        {
+                            properties: {
+                                page: {
+                                    margin: {
+                                        top: 1080,
+                                        right: 1080,
+                                        bottom: 1080,
+                                        left: 1080
+                                    }
+                                }
+                            },
+                            children: docChildren
+                        }
+                    ]
+                });
+
+                const blob = await Packer.toBlob(doc);
+                const filename = getGeneratedFilename();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showToast(`File "${filename}" berhasil diunduh!`, 'success');
+            } catch (err) {
+                console.error('DOCX Error:', err);
+                showToast('Terjadi kesalahan saat membuat file .DOCX.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            }
+        }
+
+        // ====================================================================
         // AKSI HEADER LAINNYA: PRINT, MUAT CONTOH, RESET
         // ====================================================================
         function printDocument() {
