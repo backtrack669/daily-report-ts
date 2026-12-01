@@ -240,6 +240,12 @@
                         <span>PDF</span>
                     </button>
 
+                    <button type="button" id="btn-toggle-preview" onclick="toggleLivePreview()" title="Buka atau Sembunyikan Live Preview"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="eye" class="w-3.5 h-3.5 text-blip-orange"></i>
+                        <span id="label-toggle-preview">Live Preview</span>
+                    </button>
+
                     <button type="button" id="btn-download-docx" onclick="generateAndDownloadDocx()"
                         class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
                         <i data-lucide="file-down" class="w-4 h-4"></i>
@@ -273,8 +279,8 @@
             </button>
             <button type="button" id="mobile-tab-preview" onclick="setMobileTab('preview')"
                 class="py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition cursor-pointer">
-                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                <span>Preview A4</span>
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                <span>Live Preview</span>
             </button>
             <button type="button" onclick="printDocument()"
                 class="py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-emerald-300 transition cursor-pointer">
@@ -287,12 +293,12 @@
     <!-- ================================================================== -->
     <!-- MAIN SPLIT-SCREEN WORKSPACE                                        -->
     <!-- ================================================================== -->
-    <main id="main-layout" class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 p-3.5 sm:p-5 items-start">
+    <main id="main-layout" class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 gap-5 p-3.5 sm:p-5 items-start">
 
         <!-- ============================================================== -->
-        <!-- KOLOM KIRI (7 KOLOM DI DESKTOP): PANEL INPUT DATA              -->
+        <!-- KOLOM KIRI: PANEL INPUT DATA                                   -->
         <!-- ============================================================== -->
-        <div id="editor-column" class="no-print lg:col-span-7 space-y-4">
+        <div id="editor-column" class="no-print space-y-4">
 
             <!-- PANEL 1: PENGATURAN & IDENTITAS LAPORAN -->
             <section class="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -384,20 +390,20 @@
                 <!-- Quick-Add Bar -->
                 <div class="bg-slate-50/80 px-4 py-2.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="quickAddOffice('absen', '8.22', 'tepat waktu')"
+                        <button type="button" onclick="quickAddOffice('Absen', '8.22', 'tepat waktu')"
                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium transition cursor-pointer">
                             <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>+ Absen (8.22)</span>
+                            <span>+ Absen</span>
                         </button>
-                        <button type="button" onclick="quickAddOffice('doa bersama', '8.35', 'doa bersama')"
+                        <button type="button" onclick="quickAddOffice('Doa Bersama', '8.35', 'doa bersama')"
                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium transition cursor-pointer">
                             <i data-lucide="users" class="w-3.5 h-3.5 text-slate-500"></i>
                             <span>+ Doa Bersama</span>
                         </button>
-                        <button type="button" onclick="quickAddOffice('', '', '')"
+                        <button type="button" onclick="quickAddOffice('Daily report', '', '')"
                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium transition cursor-pointer">
-                            <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>+ Office</span>
+                            <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-slate-500"></i>
+                            <span>+ Daily report</span>
                         </button>
                     </div>
 
@@ -462,15 +468,17 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- KOLOM KANAN (5 KOLOM DI DESKTOP): LIVE PREVIEW DOKUMEN WORD/A4 -->
+        <!-- KOLOM KANAN (OPSIONAL): LIVE PREVIEW DOKUMEN WORD/A4          -->
         <!-- ============================================================== -->
-        <div id="preview-column" class="hidden lg:block lg:col-span-5 lg:sticky lg:top-[64px] lg:max-h-[calc(100vh-82px)] lg:overflow-y-auto pb-6">
+        <div id="preview-column" class="hidden lg:top-[64px] lg:max-h-[calc(100vh-82px)] lg:overflow-y-auto pb-6">
             <div class="no-print flex items-center justify-between mb-2 px-1">
                 <div class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-blip-orange"></span>
-                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Preview Dokumen (.DOCX / A4)</h2>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Live Preview Dokumen (.DOCX / A4)</h2>
                 </div>
-                <span class="text-[11px] text-slate-400">Real-Time</span>
+                <button type="button" onclick="toggleLivePreview(false)" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+                    Tutup
+                </button>
             </div>
 
             <!-- Kertas A4 Putih Realistis -->
@@ -489,6 +497,12 @@
 
         const DEFAULT_OPENING = 'Dengan Hormat,\nBerikut saya laporkan resume aktivitas harian {MODE} yang dilaksanakan pada tanggal {TANGGAL} untuk jenis pekerjaan dengan detail sebagai berikut :';
         const DEFAULT_CLOSING = 'Demikian resume pekerjaan ini saya sampaikan, atas perhatian dan kerja samanya saya ucapkan terimakasih.';
+
+        const OFFICE_ACTIVITIES = [
+            'Absen',
+            'Doa Bersama',
+            'Daily report'
+        ];
 
         const CAPTION_PRESETS = [
             'Site',
@@ -532,8 +546,10 @@
                         id: uid('row'),
                         type: 'office',
                         site: 'office',
-                        activity: 'absen',
+                        activity: 'Absen',
                         time: '8.22',
+                        startTime: '',
+                        endTime: '',
                         status: 'done',
                         remarks: 'tepat waktu',
                         maxPhotos: 6,
@@ -543,8 +559,10 @@
                         id: uid('row'),
                         type: 'office',
                         site: 'office',
-                        activity: 'doa bersama',
+                        activity: 'Doa Bersama',
                         time: '8.35',
+                        startTime: '',
+                        endTime: '',
                         status: 'done',
                         remarks: 'doa bersama',
                         maxPhotos: 6,
@@ -556,6 +574,8 @@
                         site: 'Freshmarket Mataram',
                         activity: 'Reguler Visit',
                         time: '',
+                        startTime: '',
+                        endTime: '',
                         status: 'Done',
                         remarks: '',
                         maxPhotos: 6,
@@ -615,6 +635,7 @@
         let appState = createEmptyState();
         let saveTimer = null;
         let mobileTab = 'editor';
+        let isPreviewOpen = false;
 
         // ====================================================================
         // INISIALISASI & LOCALSTORAGE AUTO-SAVE
@@ -746,20 +767,23 @@
         // MANAJEMEN BARIS AKTIVITAS (OFFICE VS SITE LAPANGAN)
         // ====================================================================
         function quickAddOffice(activity, time, remarks) {
+            const validActivity = OFFICE_ACTIVITIES.includes(activity) ? activity : 'Absen';
             appState.rows.push({
                 id: uid('row'),
                 type: 'office',
                 site: 'office',
-                activity: activity,
-                time: time,
+                activity: validActivity,
+                time: time || '',
+                startTime: '',
+                endTime: '',
                 status: 'done',
-                remarks: remarks,
+                remarks: remarks || '',
                 maxPhotos: 6,
                 photos: []
             });
             renderAll();
             scheduleAutoSave();
-            showToast(`Baris office "${activity || 'baru'}" ditambahkan.`, 'success');
+            showToast(`Baris office "${validActivity}" ditambahkan.`, 'success');
         }
 
         function addFieldSiteRow() {
@@ -769,6 +793,8 @@
                 site: '',
                 activity: 'Reguler Visit',
                 time: '',
+                startTime: '',
+                endTime: '',
                 status: 'Done',
                 remarks: '',
                 maxPhotos: 6,
@@ -779,18 +805,33 @@
             showToast('Site lapangan baru ditambahkan. Silakan isi nama site & unggah foto.', 'success');
         }
 
+        function formatFieldTimeRange(row) {
+            const start = (row.startTime || '').trim();
+            const end = (row.endTime || '').trim();
+            if (start && end) return `${start} - ${end}`;
+            if (start) return start;
+            if (end) return end;
+            return (row.time || '').trim();
+        }
+
         function updateRowField(rowId, field, value) {
             const row = appState.rows.find(r => r.id === rowId);
             if (!row) return;
             row[field] = value;
 
-            // Jika tipe diubah antara 'office' dan 'site', render ulang kartu foto
+            // Jika tipe diubah antara 'office' dan 'site', sesuaikan default & render ulang
             if (field === 'type') {
-                if (value === 'office' && !row.site) {
-                    row.site = 'office';
+                if (value === 'office') {
+                    if (!row.site) row.site = 'office';
+                    if (!OFFICE_ACTIVITIES.includes(row.activity)) {
+                        row.activity = 'Absen';
+                    }
                 }
                 renderAll();
             } else {
+                if (field === 'startTime' || field === 'endTime') {
+                    row.time = formatFieldTimeRange(row);
+                }
                 // Sinkronkan judul kartu foto jika nama site berubah
                 if (field === 'site') {
                     const cardTitle = document.getElementById(`photo-card-title-${rowId}`);
@@ -985,7 +1026,9 @@
             renderActivityRows();
             renderPhotoCards();
             updateCounters();
-            renderLivePreview();
+            if (isPreviewOpen) {
+                renderLivePreview();
+            }
             lucide.createIcons();
         }
 
@@ -1050,7 +1093,7 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <!-- Site -->
-                            <div class="sm:col-span-4">
+                            <div class="sm:col-span-3">
                                 <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Site / Pelanggan</label>
                                 <input type="text" list="site-suggestions" value="${escapeHtml(row.site)}"
                                     placeholder="${isSite ? 'Nama pelanggan / site...' : 'office'}"
@@ -1058,30 +1101,58 @@
                                     class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
                             </div>
 
-                            <!-- Kegiatan -->
+                            <!-- Kegiatan (Dropdown 3 Pilihan untuk Office, Input untuk Lapangan) -->
                             <div class="sm:col-span-3">
-                                <label class="block text-[10px] font-bold uppercase text-slate500 mb-1">Kegiatan</label>
-                                <input type="text" list="activity-suggestions" value="${escapeHtml(row.activity)}"
-                                    placeholder="Reguler Visit"
-                                    oninput="updateRowField('${row.id}', 'activity', this.value)"
-                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Kegiatan</label>
+                                ${!isSite ? `
+                                    <select onchange="updateRowField('${row.id}', 'activity', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                        ${OFFICE_ACTIVITIES.map(opt => `
+                                            <option value="${escapeHtml(opt)}" ${row.activity === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>
+                                        `).join('')}
+                                    </select>
+                                ` : `
+                                    <input type="text" list="activity-suggestions" value="${escapeHtml(row.activity)}"
+                                        placeholder="Reguler Visit"
+                                        oninput="updateRowField('${row.id}', 'activity', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                `}
                             </div>
 
-                            <!-- Waktu -->
-                            <div class="sm:col-span-2">
-                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Waktu</label>
-                                <input type="text" value="${escapeHtml(row.time)}" placeholder="8.22"
-                                    oninput="updateRowField('${row.id}', 'time', this.value)"
-                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
-                            </div>
-
-                            <!-- Status -->
-                            <div class="sm:col-span-3">
-                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status</label>
-                                <input type="text" value="${escapeHtml(row.status)}" placeholder="Done"
-                                    oninput="updateRowField('${row.id}', 'status', this.value)"
-                                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
-                            </div>
+                            <!-- Waktu (Jam Mulai & Jam Selesai untuk Lapangan, Waktu untuk Office) -->
+                            ${isSite ? `
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Jam Mulai</label>
+                                    <input type="text" value="${escapeHtml(row.startTime || '')}" placeholder="09.00"
+                                        oninput="updateRowField('${row.id}', 'startTime', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Jam Selesai</label>
+                                    <input type="text" value="${escapeHtml(row.endTime || '')}" placeholder="10.15"
+                                        oninput="updateRowField('${row.id}', 'endTime', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status</label>
+                                    <input type="text" value="${escapeHtml(row.status)}" placeholder="Done"
+                                        oninput="updateRowField('${row.id}', 'status', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                            ` : `
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Waktu</label>
+                                    <input type="text" value="${escapeHtml(row.time)}" placeholder="8.22"
+                                        oninput="updateRowField('${row.id}', 'time', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status</label>
+                                    <input type="text" value="${escapeHtml(row.status)}" placeholder="done"
+                                        oninput="updateRowField('${row.id}', 'status', this.value)"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                                </div>
+                            `}
 
                             <!-- Keterangan -->
                             <div class="sm:col-span-12">
@@ -1234,13 +1305,14 @@
                 } else {
                     noText = idx === 0 ? '1' : '';
                 }
+                const waktuText = row.type === 'site' ? formatFieldTimeRange(row) : (row.time || '');
 
                 return `
                     <tr>
                         <td style="text-align: center; width: 36px;">${escapeHtml(noText)}</td>
                         <td>${escapeHtml(row.site)}</td>
                         <td style="text-align: center;">${escapeHtml(row.activity)}</td>
-                        <td style="text-align: center;">${escapeHtml(row.time)}</td>
+                        <td style="text-align: center;">${escapeHtml(waktuText)}</td>
                         <td style="text-align: center;">${escapeHtml(row.status)}</td>
                         <td>${escapeHtml(row.remarks)}</td>
                     </tr>
@@ -1325,380 +1397,75 @@
         }
 
         // ====================================================================
-        // GENERATOR FILE MICROSOFT WORD (.DOCX) ASLI MENGGUNAKAN DOCX.JS
+        // TOGGLE LIVE PREVIEW & MOBILE VIEW SWITCHER
         // ====================================================================
-        function dataUrlToUint8Array(dataUrl) {
-            const base64 = dataUrl.split(',')[1];
-            const binaryString = atob(base64);
-            const len = binaryString.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryString.charCodeAt(i);
+        function applyLayoutPreviewState() {
+            const mainLayout = document.getElementById('main-layout');
+            const editorCol = document.getElementById('editor-column');
+            const previewCol = document.getElementById('preview-column');
+            const toggleBtn = document.getElementById('btn-toggle-preview');
+            const toggleLabel = document.getElementById('label-toggle-preview');
+
+            if (isPreviewOpen) {
+                mainLayout.classList.remove('grid-cols-1');
+                mainLayout.classList.add('lg:grid-cols-12');
+                editorCol.classList.add('lg:col-span-7');
+                previewCol.classList.remove('hidden');
+                previewCol.classList.add('block', 'lg:col-span-5', 'lg:sticky');
+                if (toggleBtn) {
+                    toggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blip-orange text-white border border-blip-orange text-xs font-semibold transition cursor-pointer';
+                }
+                if (toggleLabel) toggleLabel.textContent = 'Tutup Preview';
+                renderLivePreview();
+            } else {
+                mainLayout.classList.remove('lg:grid-cols-12');
+                mainLayout.classList.add('grid-cols-1');
+                editorCol.classList.remove('lg:col-span-7');
+                previewCol.classList.add('hidden');
+                previewCol.classList.remove('block', 'lg:col-span-5', 'lg:sticky');
+                if (toggleBtn) {
+                    toggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition cursor-pointer';
+                }
+                if (toggleLabel) toggleLabel.textContent = 'Live Preview';
             }
-            return bytes;
         }
 
-        async function generateAndDownloadDocx() {
-            if (typeof window.docx === 'undefined') {
-                showToast('Library pembuat Word masih dimuat, silakan coba beberapa detik lagi.', 'warning');
+        function toggleLivePreview(forceState) {
+            isPreviewOpen = typeof forceState === 'boolean' ? forceState : !isPreviewOpen;
+            if (!isPreviewOpen && mobileTab === 'preview') {
+                setMobileTab('editor');
                 return;
             }
-
-            const btn = document.getElementById('btn-download-docx');
-            const mobileBtn = document.getElementById('btn-download-docx-mobile');
-            const originalHtml = btn ? btn.innerHTML : '';
-            const originalMobileHtml = mobileBtn ? mobileBtn.innerHTML : '';
-
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Membuat .DOCX...</span>`;
-            }
-            if (mobileBtn) {
-                mobileBtn.disabled = true;
-                mobileBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>...</span>`;
-            }
-            lucide.createIcons();
-
-            try {
-                const {
-                    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-                    WidthType, AlignmentType, BorderStyle, ImageRun, VerticalAlign
-                } = window.docx;
-
-                const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
-                const cellBorders = {
-                    top: thinBorder,
-                    bottom: thinBorder,
-                    left: thinBorder,
-                    right: thinBorder
-                };
-
-                const formattedDate = getFormattedDateTitle();
-                const rawOpening = (appState.openingText || DEFAULT_OPENING)
-                    .replace(/\{MODE\}/g, appState.workMode || 'WFO')
-                    .replace(/\{TANGGAL\}/g, formattedDate);
-
-                const docChildren = [];
-
-                // 1. Paragraf Pembuka
-                rawOpening.split('\n').forEach(line => {
-                    docChildren.push(
-                        new Paragraph({
-                            spacing: { after: 80 },
-                            children: [
-                                new TextRun({
-                                    text: line,
-                                    font: 'Calibri',
-                                    size: 22 // 11pt
-                                })
-                            ]
-                        })
-                    );
-                });
-
-                // 2. Tabel Resume Utama (6 Kolom)
-                const headerTitles = ['No', 'Site', 'Kegiatan', 'Waktu', 'Status', 'Keterangan'];
-                const colWidths = [550, 2300, 1900, 1000, 1100, 2350]; // Total ~9200 DXA
-
-                const summaryTableRows = [
-                    new TableRow({
-                        tableHeader: true,
-                        children: headerTitles.map((title, i) => new TableCell({
-                            width: { size: colWidths[i], type: WidthType.DXA },
-                            borders: cellBorders,
-                            verticalAlign: VerticalAlign.CENTER,
-                            shading: { fill: 'F1F5F9' },
-                            children: [
-                                new Paragraph({
-                                    alignment: AlignmentType.CENTER,
-                                    spacing: { before: 40, after: 40 },
-                                    children: [
-                                        new TextRun({ text: title, bold: true, font: 'Calibri', size: 22 })
-                                    ]
-                                })
-                            ]
-                        }))
-                    })
-                ];
-
-                appState.rows.forEach((row, idx) => {
-                    const noText = appState.numberingMode === 'sequential'
-                        ? String(idx + 1)
-                        : (idx === 0 ? '1' : '');
-
-                    const vals = [noText, row.site || '', row.activity || '', row.time || '', row.status || '', row.remarks || ''];
-                    const aligns = [
-                        AlignmentType.CENTER,
-                        AlignmentType.LEFT,
-                        AlignmentType.CENTER,
-                        AlignmentType.CENTER,
-                        AlignmentType.CENTER,
-                        AlignmentType.LEFT
-                    ];
-
-                    summaryTableRows.push(
-                        new TableRow({
-                            children: vals.map((val, i) => new TableCell({
-                                width: { size: colWidths[i], type: WidthType.DXA },
-                                borders: cellBorders,
-                                verticalAlign: VerticalAlign.CENTER,
-                                children: [
-                                    new Paragraph({
-                                        alignment: aligns[i],
-                                        spacing: { before: 30, after: 30 },
-                                        children: [
-                                            new TextRun({ text: val, font: 'Calibri', size: 22 })
-                                        ]
-                                    })
-                                ]
-                            }))
-                        })
-                    );
-                });
-
-                docChildren.push(
-                    new Table({
-                        width: { size: 9200, type: WidthType.DXA },
-                        rows: summaryTableRows
-                    })
-                );
-
-                // 3. Blok Foto per Site Lapangan (2 Kolom Berpasangan + Baris Caption)
-                const siteRows = appState.rows.filter(r => r.type === 'site');
-                for (const siteRow of siteRows) {
-                    docChildren.push(
-                        new Paragraph({
-                            spacing: { before: 200, after: 60 },
-                            keepNext: true,
-                            children: [
-                                new TextRun({
-                                    text: siteRow.site.trim() || 'Nama Site',
-                                    bold: true,
-                                    font: 'Calibri',
-                                    size: 22
-                                })
-                            ]
-                        })
-                    );
-
-                    const photoTableRows = [];
-                    const totalPhotos = siteRow.photos.length;
-
-                    if (totalPhotos === 0) {
-                        photoTableRows.push(
-                            new TableRow({
-                                children: [0, 1].map(() => new TableCell({
-                                    width: { size: 4600, type: WidthType.DXA },
-                                    borders: cellBorders,
-                                    children: [new Paragraph({ text: '' })]
-                                }))
-                            })
-                        );
-                    } else {
-                        for (let i = 0; i < totalPhotos; i += 2) {
-                            const left = siteRow.photos[i];
-                            const right = siteRow.photos[i + 1];
-
-                            const buildImageCell = (photoObj) => {
-                                if (!photoObj) {
-                                    return new TableCell({
-                                        width: { size: 4600, type: WidthType.DXA },
-                                        borders: cellBorders,
-                                        verticalAlign: VerticalAlign.CENTER,
-                                        children: [new Paragraph({ text: '' })]
-                                    });
-                                }
-
-                                // Hitung dimensi proporsional agar pas di kolom tabel Word (lebar maks ~215px, tinggi maks ~285px)
-                                const maxW = 215;
-                                const maxH = 285;
-                                let targetW = photoObj.width || 215;
-                                let targetH = photoObj.height || 285;
-                                const ratio = Math.min(maxW / targetW, maxH / targetH);
-                                targetW = Math.round(targetW * ratio);
-                                targetH = Math.round(targetH * ratio);
-
-                                return new TableCell({
-                                    width: { size: 4600, type: WidthType.DXA },
-                                    borders: cellBorders,
-                                    verticalAlign: VerticalAlign.CENTER,
-                                    children: [
-                                        new Paragraph({
-                                            alignment: AlignmentType.CENTER,
-                                            spacing: { before: 60, after: 60 },
-                                            children: [
-                                                new ImageRun({
-                                                    data: dataUrlToUint8Array(photoObj.dataUrl),
-                                                    transformation: {
-                                                        width: targetW,
-                                                        height: targetH
-                                                    }
-                                                })
-                                            ]
-                                        })
-                                    ]
-                                });
-                            };
-
-                            const buildCaptionCell = (photoObj) => new TableCell({
-                                width: { size: 4600, type: WidthType.DXA },
-                                borders: cellBorders,
-                                verticalAlign: VerticalAlign.CENTER,
-                                children: [
-                                    new Paragraph({
-                                        alignment: AlignmentType.CENTER,
-                                        spacing: { before: 40, after: 40 },
-                                        children: [
-                                            new TextRun({
-                                                text: photoObj ? (photoObj.caption || '') : '',
-                                                font: 'Calibri',
-                                                size: 21 // 10.5pt
-                                            })
-                                        ]
-                                    })
-                                ]
-                            });
-
-                            photoTableRows.push(
-                                new TableRow({
-                                    cantSplit: true,
-                                    children: [buildImageCell(left), buildImageCell(right)]
-                                }),
-                                new TableRow({
-                                    cantSplit: true,
-                                    children: [buildCaptionCell(left), buildCaptionCell(right)]
-                                })
-                            );
-                        }
-                    }
-
-                    docChildren.push(
-                        new Table({
-                            width: { size: 9200, type: WidthType.DXA },
-                            rows: photoTableRows
-                        })
-                    );
-                }
-
-                // 4. Paragraf Penutup
-                (appState.closingText || DEFAULT_CLOSING).split('\n').forEach((line, idx) => {
-                    docChildren.push(
-                        new Paragraph({
-                            spacing: { before: idx === 0 ? 200 : 40, after: 40 },
-                            children: [
-                                new TextRun({
-                                    text: line,
-                                    font: 'Calibri',
-                                    size: 22
-                                })
-                            ]
-                        })
-                    );
-                });
-
-                const doc = new Document({
-                    sections: [
-                        {
-                            properties: {
-                                page: {
-                                    margin: {
-                                        top: 1080,
-                                        right: 1080,
-                                        bottom: 1080,
-                                        left: 1080
-                                    }
-                                }
-                            },
-                            children: docChildren
-                        }
-                    ]
-                });
-
-                const blob = await Packer.toBlob(doc);
-                const filename = getGeneratedFilename();
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = filename;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-
-                showToast(`File "${filename}" berhasil diunduh!`, 'success');
-            } catch (err) {
-                console.error('DOCX Error:', err);
-                showToast('Terjadi kesalahan saat membuat file .DOCX.', 'error');
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = originalHtml;
-                }
-                if (mobileBtn) {
-                    mobileBtn.disabled = false;
-                    mobileBtn.innerHTML = originalMobileHtml;
-                }
-                lucide.createIcons();
-            }
+            applyLayoutPreviewState();
         }
 
-        // ====================================================================
-        // AKSI HEADER LAINNYA: PRINT, MUAT CONTOH, RESET
-        // ====================================================================
-        function printDocument() {
-            renderLivePreview();
-            setTimeout(() => window.print(), 120);
-        }
-
-        function confirmLoadSampleData() {
-            openConfirmModal(
-                'Muat Contoh Data Mataram (05 November 2026)?',
-                'Data saat ini akan digantikan dengan contoh laporan resmi (2 baris office + 4 site lapangan: Freshmarket Mataram, Mitra 10, English First, KLINIK UTAMA AKSIA).',
-                () => {
-                    appState = createSampleState();
-                    syncConfigInputs();
-                    renderAll();
-                    scheduleAutoSave();
-                    showToast('Contoh data laporan berhasil dimuat.', 'success');
-                }
-            );
-        }
-
-        function confirmResetEmpty() {
-            openConfirmModal(
-                'Reset & Kosongkan Semua Data?',
-                'Seluruh baris aktivitas dan foto yang telah diunggah akan dihapus.',
-                () => {
-                    appState = createEmptyState();
-                    localStorage.removeItem(STORAGE_KEY);
-                    syncConfigInputs();
-                    renderAll();
-                    showToast('Form berhasil direset ke kondisi awal.', 'info');
-                }
-            );
-        }
-
-        // ====================================================================
-        // MOBILE VIEW SWITCHER
-        // ====================================================================
         function setMobileTab(tab) {
             mobileTab = tab;
             const editorCol = document.getElementById('editor-column');
             const previewCol = document.getElementById('preview-column');
+            const mainLayout = document.getElementById('main-layout');
             const btnEditor = document.getElementById('mobile-tab-editor');
             const btnPreview = document.getElementById('mobile-tab-preview');
 
             if (tab === 'editor') {
+                isPreviewOpen = false;
+                applyLayoutPreviewState();
                 editorCol.classList.remove('hidden');
                 previewCol.classList.add('hidden');
-                btnEditor.className = 'py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition';
-                btnPreview.className = 'py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition';
+                previewCol.classList.remove('block');
+                btnEditor.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition cursor-pointer';
+                btnPreview.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition cursor-pointer';
             } else {
+                isPreviewOpen = true;
+                mainLayout.classList.remove('grid-cols-1');
+                mainLayout.classList.add('lg:grid-cols-12');
+                editorCol.classList.add('lg:col-span-7');
+                previewCol.classList.remove('hidden');
+                previewCol.classList.add('block', 'lg:col-span-5', 'lg:sticky');
                 renderLivePreview();
                 editorCol.classList.add('hidden');
-                previewCol.classList.remove('hidden');
-                btnPreview.className = 'py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition';
-                btnEditor.className = 'py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition';
+                btnPreview.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-blip-orange text-white transition cursor-pointer';
+                btnEditor.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 transition cursor-pointer';
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
